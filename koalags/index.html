@@ -560,6 +560,10 @@
     .page-nav a:hover::after { background: var(--text-secondary); }
     .page-nav a.is-active { color: var(--logo-teal); }
     .page-nav a.is-active::after { background: var(--logo-teal); transform: scale(1.4); }
+    /* Labels stay visible where there is room beside the 960px content column */
+    @media screen and (min-width: 1280px) {
+      .page-nav .nav-label { opacity: 1; transform: none; }
+    }
     @media screen and (max-width: 1100px) {
       .page-nav { display: none; }
     }
