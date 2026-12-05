@@ -515,7 +515,7 @@
     /* Floating section dots on the right edge (wide screens only) */
     .page-nav {
       position: fixed;
-      right: 1.25rem;
+      right: 1.75rem;  /* clear of the overlay scrollbar */
       top: 50%;
       transform: translateY(-50%);
       z-index: 20;
@@ -527,12 +527,12 @@
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 0.9rem;
+      gap: 0.35rem;
     }
     .page-nav a {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0;
       color: var(--text-secondary);
       font-size: 0.8rem;
       font-weight: 600;
@@ -542,33 +542,40 @@
       width: 8px;
       height: 8px;
       border-radius: 50%;
+      margin: 0 11px 0 6px;  /* 6px from the label; 11px on the right centres the dot under the logo */
       background: #cbd5e1;
       transition: transform 0.2s ease, background 0.2s ease;
     }
     .page-nav .nav-label {
       opacity: 0;
       transform: translateX(6px);
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      background: var(--background-primary);
-      padding: 0.1rem 0.45rem;
-      border-radius: 4px;
-      box-shadow: var(--shadow-sm);
+      transition: opacity 0.2s ease, transform 0.2s ease, font-size 0.2s ease;
       white-space: nowrap;
     }
     .page-nav:hover .nav-label,
     .page-nav a:focus-visible .nav-label { opacity: 1; transform: none; }
     .page-nav a:hover::after { background: var(--text-secondary); }
+    /* "Back to top" item: the KoalaGS logo in place of a dot */
+    .page-nav a.nav-top::after { display: none; }
+    .page-nav .nav-top-icon { flex: none; box-sizing: border-box; width: 30px; height: 30px; max-width: none; object-fit: contain; padding: 3px; border-radius: 50%; transition: transform 0.2s ease, background 0.2s ease; }
+    .page-nav a:focus:not(:focus-visible) { outline: none; }
+    .page-nav a.nav-top:focus-visible { outline: none; }
+    .page-nav a.nav-top:focus-visible .nav-top-icon { outline: 2px solid var(--logo-teal); outline-offset: 2px; }
+    .page-nav a.nav-top.is-active .nav-top-icon { background: rgba(5, 151, 139, 0.14); box-shadow: 0 0 0 1px rgba(5, 151, 139, 0.35); }
+    .page-nav a.nav-top:hover .nav-top-icon, .page-nav a.nav-top:focus-visible .nav-top-icon { transform: scale(1.15); }
     .page-nav a.is-active { color: var(--logo-teal); }
     .page-nav a.is-active::after { background: var(--logo-teal); transform: scale(1.4); }
     /* Labels stay visible where there is room beside the 960px content column */
+    /* Wide screens: labels stay visible, faded and smaller except the current section */
     @media screen and (min-width: 1280px) {
-      .page-nav .nav-label { opacity: 1; transform: none; }
+      .page-nav .nav-label { opacity: 0.35; transform: none; font-size: 0.7rem; }
+      .page-nav a.is-active .nav-label { opacity: 1; font-size: 0.8rem; }
     }
     @media screen and (max-width: 1100px) {
       .page-nav { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .page-nav a::after, .page-nav .nav-label { transition: none; }
+      .page-nav a::after, .page-nav .nav-label, .page-nav .nav-top-icon { transition: none; }
     }
 
     .paper-section h3.title { margin-top: 2.5rem; }
@@ -1435,6 +1442,7 @@
   <!-- In-page navigation -->
   <nav class="page-nav" aria-label="Sections">
     <ul>
+      <li><a href="#top" class="nav-top" aria-label="Back to top"><img class="nav-top-icon" src="static/images/koalags_logo_512.png" alt="" width="30" height="30"></a></li>
       <li><a href="#pilot-study"><span class="nav-label">Pilot Study</span></a></li>
       <li><a href="#method"><span class="nav-label">Method</span></a></li>
       <li><a href="#results"><span class="nav-label">Results</span></a></li>
@@ -3726,23 +3734,27 @@
   </script>
 
   <script>
-    // Highlight the section currently in view in the floating nav.
+    // Highlight the section currently in view in the floating nav. A dot turns
+    // active only once its section has reached the upper part of the screen, so
+    // none is active while the title and teaser are in view.
     (function () {
-      var links = Array.prototype.slice.call(document.querySelectorAll('.page-nav a'));
-      var byId = {};
-      links.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
-      var observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          links.forEach(function (a) { a.classList.remove('is-active'); });
-          var link = byId[entry.target.id];
-          if (link) link.classList.add('is-active');
-        });
-      }, { rootMargin: '-45% 0px -50% 0px' });
-      Object.keys(byId).forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) observer.observe(el);
-      });
+      var links = Array.prototype.slice.call(document.querySelectorAll('.page-nav a:not(.nav-top)'));
+      var items = links.map(function (a) {
+        return { link: a, el: document.getElementById(a.getAttribute('href').slice(1)) };
+      }).filter(function (item) { return item.el; });
+      var top = document.querySelector('.page-nav a.nav-top');
+      var queued = false;
+      function update() {
+        queued = false;
+        var line = window.innerHeight * 0.4, current = null;
+        items.forEach(function (item) { if (item.el.getBoundingClientRect().top <= line) current = item; });
+        items.forEach(function (item) { item.link.classList.toggle('is-active', item === current); });
+        if (top) top.classList.toggle('is-active', !current);  // logo lit while above the first section
+      }
+      function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+      window.addEventListener('scroll', queue, { passive: true });
+      window.addEventListener('resize', queue);
+      update();
     })();
   </script>
 
